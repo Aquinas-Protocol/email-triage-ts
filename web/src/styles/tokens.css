@@ -1,0 +1,35 @@
+/* Design tokens — warm neutrals + coral accent, ported verbatim from the SIFT
+   design bundle (Design Tokens section). Single source of truth; components read
+   var(--token) and never redeclare these. */
+:root {
+  /* neutrals (warm) */
+  --canvas: #f7f5f1;
+  --surface: #ffffff;
+  --ink: #211d18;
+  --ink-soft: #6c6357;
+  --ink-faint: #9d9488;
+  --line: #ece8e0;
+  --line-faint: #f3f0ea;
+  --line-strong: #dcd6cb;
+  --chip: #f3f1eb;
+  --track: #ebe8e1;
+
+  /* fonts */
+  --ui: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* accent (coral) */
+  --accent: #dd5a3f;
+  --accent-ink: #ffffff;
+  --accent-wash: color-mix(in oklab, var(--accent) 9%, #fff);
+  --accent-line: color-mix(in oklab, var(--accent) 26%, #fff);
+
+  /* semantic */
+  --safe: #1f9268;
+  --safe-wash: color-mix(in oklab, #1f9268 10%, #fff);
+  --danger: #d23f2c;
+  --danger-ink: #fff;
+  --danger-text: color-mix(in oklab, #d23f2c 78%, #2a0d07);
+  --danger-wash: color-mix(in oklab, #d23f2c 8%, #fff);
+  --danger-line: color-mix(in oklab, #d23f2c 24%, #fff);
+}

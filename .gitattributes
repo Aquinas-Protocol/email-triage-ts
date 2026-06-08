@@ -1,0 +1,3 @@
+# Normalize line endings: store as LF in the repo and check out LF everywhere,
+# so clones on macOS/Linux/Windows get clean, consistent diffs.
+* text=auto eol=lf

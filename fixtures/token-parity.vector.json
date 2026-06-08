@@ -1,0 +1,6 @@
+{
+  "description": "Golden vector frozen from the upstream Python HMAC token codec so the TypeScript port can prove byte-for-byte parity. Equivalent to encode_thread_id('THREAD_FIXTURE_1', secret='test-secret-fixture'). The payload segment base64url-decodes to {\"tid\":\"THREAD_FIXTURE_1\"}.",
+  "secret": "test-secret-fixture",
+  "tid": "THREAD_FIXTURE_1",
+  "expectedToken": "eyJ0aWQiOiJUSFJFQURfRklYVFVSRV8xIn0.XKyazmcc41afWVVp3RY3q88IpLznoIvkBGWpym6CnYk"
+}

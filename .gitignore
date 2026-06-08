@@ -1,0 +1,25 @@
+# dependencies
+/node_modules
+
+# build output
+/dist
+/coverage
+
+# frontend (web/): separate install + built bundles. Keep the raw SSE demo page;
+# the Vite build emits the SPA (index.html + assets/) into public/ at build time.
+/web/node_modules
+/public/*
+!/public/ledger-demo.html
+
+# local runtime
+*.log
+.env
+.env.local
+
+# editor / OS
+.DS_Store
+.idea
+*.tsbuildinfo
+
+# local DynamoDB data (if a runtime writes a shared-local db file)
+/.dynamodb

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Email-triage SSE ledger</title>
+    <style>
+      body { font: 14px/1.6 system-ui, sans-serif; margin: 2rem; max-width: 760px; }
+      h1 { font-size: 1.15rem; }
+      #log { border: 1px solid #ddd; border-radius: 6px; padding: .5rem .75rem; }
+      .ev { padding: .2rem 0; border-bottom: 1px solid #f1f1f1; font-family: ui-monospace, monospace; }
+      .ev code { color: #0a66c2; font-weight: 600; }
+      .hint { color: #666; }
+    </style>
+  </head>
+  <body>
+    <h1>Email-triage SSE ledger</h1>
+    <p class="hint">
+      Live cull lifecycle events from <code>GET /api/email-cull/ledger</code>.
+      Trigger a scan, post decisions, and apply — events stream in newest-first.
+    </p>
+    <div id="log"></div>
+    <script>
+      const log = document.getElementById('log');
+      const es = new EventSource('/api/email-cull/ledger');
+      es.onmessage = (msg) => {
+        const data = JSON.parse(msg.data);
+        const row = document.createElement('div');
+        row.className = 'ev';
+        const code = document.createElement('code');
+        code.textContent = data.event;
+        row.append(code, ' ' + JSON.stringify(data));
+        log.prepend(row);
+      };
+      es.onerror = () => {
+        /* EventSource reconnects automatically */
+      };
+    </script>
+  </body>
+</html>

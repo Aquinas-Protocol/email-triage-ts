@@ -1,0 +1,17 @@
+# DynamoDB Local only. The NestJS app runs on the host (`npm run start:dev`) in
+# Phase 1; containerizing the app is a Phase 2 (Fargate) concern. Keeping compose
+# DB-only avoids the "compose starts the app AND so does start:dev" double-boot.
+#
+# Usage (reviewers with Docker):
+#   docker compose up -d      # DynamoDB Local on :8000
+#   npm run create-table      # create EmailCull + FixtureGmail
+#   npm run seed && npm run start:dev
+#
+# No Docker? Use the bundled JAR runner instead: `npm run db:start`.
+services:
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: email-triage-ddb
+    command: ['-jar', 'DynamoDBLocal.jar', '-inMemory', '-sharedDb']
+    ports:
+      - '8000:8000'

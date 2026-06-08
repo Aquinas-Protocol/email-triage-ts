@@ -1,0 +1,47 @@
+[
+  {
+    "threadId": "t-1001",
+    "labelIds": ["INBOX"],
+    "messageCount": 1,
+    "subject": "50% off ends tonight",
+    "fromAddr": "deals@example-shop.test",
+    "snippet": "Limited time offer just for you",
+    "lastDate": "2026-03-01T09:12:00.000Z"
+  },
+  {
+    "threadId": "t-1002",
+    "labelIds": ["INBOX"],
+    "messageCount": 2,
+    "subject": "Your weekly newsletter",
+    "fromAddr": "newsletter@example-source.test",
+    "snippet": "This week in widgets",
+    "lastDate": "2026-03-01T08:03:00.000Z"
+  },
+  {
+    "threadId": "t-1003",
+    "labelIds": ["INBOX"],
+    "messageCount": 1,
+    "subject": "Flash sale: members only",
+    "fromAddr": "promo@example-sender.test",
+    "snippet": "Unlock your member pricing",
+    "lastDate": "2026-02-28T22:40:00.000Z"
+  },
+  {
+    "threadId": "t-1004",
+    "labelIds": ["INBOX"],
+    "messageCount": 1,
+    "subject": "Re-engage: we miss you",
+    "fromAddr": "hello@example-deals.test",
+    "snippet": "Here is 20% to come back",
+    "lastDate": "2026-02-28T18:20:00.000Z"
+  },
+  {
+    "threadId": "t-1005",
+    "labelIds": ["INBOX"],
+    "messageCount": 1,
+    "subject": "Don't miss out - last chance",
+    "fromAddr": "offers@example-deals.test",
+    "snippet": "Final hours to save",
+    "lastDate": "2026-02-28T12:00:00.000Z"
+  }
+]
