@@ -10,6 +10,7 @@ import { makeDocClient, makeDynamoClient } from '../src/dynamo/client';
 import { createTables } from '../src/dynamo/tables';
 import { FixtureGmailAdapter } from '../src/gmail/fixture-gmail.adapter';
 import { GmailThread } from '../src/gmail/gmail.port';
+import { FixtureSpamScorer } from '../src/scoring/fixture-spam-scorer';
 import { encodeThreadId } from '../src/tokens/thread-token';
 
 /**
@@ -38,16 +39,34 @@ async function main(): Promise<void> {
   console.log(`1. seeded ${threads.length} fixture inbox threads`);
 
   const inbox = await gmail.search('in:inbox newer_than:7d', 50);
+  const scorer = new FixtureSpamScorer();
+  const { cullThreshold, cullSignals } = criteria.snapshot();
+  const threshold = cullThreshold ?? 85;
+  const scored = await Promise.all(
+    inbox.map(async (t) => ({
+      t,
+      s: await scorer.score(
+        { subject: t.subject, fromAddr: t.fromAddr, snippet: t.snippet },
+        { signals: cullSignals },
+      ),
+    })),
+  );
+  const proposed = scored.filter(({ s }) => s.score >= threshold);
   const { scanId } = await service.saveScan({
-    candidates: inbox.map((t) => ({
+    candidates: proposed.map(({ t, s }) => ({
       threadIdOpaque: encodeThreadId(t.threadId, secret),
       subject: t.subject,
       fromAddr: t.fromAddr,
+      snippet: t.snippet,
       messageCount: t.messageCount,
-      matchReason: 'sender bucket: known-promo',
+      matchReason: `spam score ${s.score} ≥ threshold ${threshold}`,
+      spamScore: s.score,
+      spamReasons: s.reasons,
     })),
   });
-  console.log(`2. scan ${scanId}: proposed ${inbox.length} candidates`);
+  console.log(
+    `2. scan ${scanId}: scored ${inbox.length}, proposed ${proposed.length} (threshold ${threshold})`,
+  );
 
   const { candidates } = (await service.getScanWithCandidates(scanId))!;
   await service.setDecisions(

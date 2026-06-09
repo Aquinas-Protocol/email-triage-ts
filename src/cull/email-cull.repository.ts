@@ -353,6 +353,7 @@ function scanToItem(s: CullScan): Item {
     appliedCount: s.appliedCount,
     criteriaVersion: s.criteriaVersion,
     criteriaHash: s.criteriaHash,
+    cullThreshold: s.cullThreshold,
     queryUsed: s.queryUsed,
     scannedCount: s.scannedCount,
     warnings: s.warnings,
@@ -371,6 +372,7 @@ function itemToScan(i: Item): CullScan {
     appliedCount: i.appliedCount ?? 0,
     criteriaVersion: i.criteriaVersion ?? null,
     criteriaHash: i.criteriaHash ?? null,
+    cullThreshold: i.cullThreshold ?? null,
     queryUsed: i.queryUsed ?? null,
     scannedCount: i.scannedCount ?? null,
     warnings: i.warnings ?? [],
@@ -393,6 +395,8 @@ function candidateToItem(c: CullCandidate): Item {
     lastDate: c.lastDate,
     messageCount: c.messageCount,
     matchReason: c.matchReason,
+    spamScore: c.spamScore,
+    spamReasons: c.spamReasons,
     decision: c.decision,
     // Omitted (not null) when unset so `attribute_not_exists(appliedAt)` — the
     // apply idempotency guard — behaves. removeUndefinedValues drops undefined.
@@ -414,6 +418,8 @@ function itemToCandidate(i: Item): CullCandidate {
     lastDate: i.lastDate ?? null,
     messageCount: i.messageCount ?? null,
     matchReason: i.matchReason ?? null,
+    spamScore: i.spamScore ?? null,
+    spamReasons: i.spamReasons ?? null,
     decision: i.decision ?? 'pending',
     decidedAt: i.decidedAt ?? null,
     appliedAt: i.appliedAt ?? null,

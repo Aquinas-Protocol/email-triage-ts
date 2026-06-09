@@ -1,3 +1,5 @@
+import { SpamSignal } from '../scoring/spam-signals';
+
 /** Single internal event name the SSE ledger streams. */
 export const LEDGER_EVENT = 'cull.ledger';
 
@@ -11,4 +13,10 @@ export type LedgerEvent =
   | { event: 'decision.recorded'; scanId: string; updated: number }
   | { event: 'apply.started'; scanId: string }
   | { event: 'apply.candidate'; scanId: string; candidateId: string; ok: boolean; applyError?: string }
-  | { event: 'apply.finished'; scanId: string; status: string; appliedCount: number };
+  | { event: 'apply.finished'; scanId: string; status: string; appliedCount: number }
+  | {
+      event: 'criteria.updated';
+      criteriaVersion: number | null;
+      threshold: number | null;
+      signals: SpamSignal[];
+    };

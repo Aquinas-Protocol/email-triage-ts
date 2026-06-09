@@ -1,0 +1,58 @@
+name: evals
+
+# Runs the spam-classifier eval harness against the committed gold responses
+# (no API key needed) and gates the baseline. Triggers only when the scorer, the
+# prompt, or the eval set changes.
+on:
+  pull_request:
+    paths:
+      - 'src/scoring/**'
+      - 'evals/**'
+      - '.github/workflows/evals.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  spam-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run eval (keyless, against committed gold)
+        id: eval
+        run: npm run eval
+      - name: Comment metrics on the PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '## Spam eval';
+            let body = marker + '\n\n';
+            try {
+              body += fs.readFileSync('evals/metrics.md', 'utf8');
+            } catch {
+              body += '_metrics.md was not produced — the eval failed before writing metrics._';
+            }
+            const ok = '${{ steps.eval.outcome }}' === 'success';
+            body += `\n**Gate:** ${ok ? '✅ passed' : '❌ regression vs baseline'} · baseline \`evals/baseline.json\`.`;
+            const { data: comments } = await github.rest.issues.listComments({
+              ...context.repo,
+              issue_number: context.issue.number,
+            });
+            const prev = comments.find((c) => c.body && c.body.startsWith(marker));
+            if (prev) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: prev.id, body });
+            } else {
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

@@ -5,6 +5,7 @@ import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import { Chip } from '../components/Chip';
+import { Confidence } from '../components/Confidence';
 import { Icons } from '../components/icons';
 import { Modal } from '../components/Modal';
 import { Segmented } from '../components/Segmented';
@@ -19,7 +20,7 @@ const sortOptions: ReadonlyArray<readonly [SortKey, string]> = [
   ['sender', 'Sender'],
 ];
 
-const GRID = '26px auto minmax(0,1.5fr) minmax(0,2fr) auto auto';
+const GRID = '26px auto minmax(0,1.5fr) minmax(0,2fr) auto auto auto';
 
 export function ScanDetailView({ id }: { id: string }) {
   const toast = useToast();
@@ -401,6 +402,8 @@ function CandidateRow({
 }) {
   const [hover, setHover] = useState(false);
   const msgs = c.messageCount ?? 1;
+  // Fall back to matchReason so pre-Bridge-2 / service-seeded candidates still explain themselves.
+  const reasonChips = c.spamReasons?.length ? c.spamReasons : c.matchReason ? [c.matchReason] : [];
 
   return (
     <div
@@ -462,10 +465,22 @@ function CandidateRow({
         >
           {c.subject ?? '(no subject)'}
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {c.matchReason ? <Chip tone="hot">{c.matchReason}</Chip> : null}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', minWidth: 0, overflow: 'hidden' }}>
+          {reasonChips.map((r, i) => (
+            <Chip key={i} tone={i === 0 ? 'hot' : 'neutral'}>
+              {r}
+            </Chip>
+          ))}
           {msgs > 1 ? <Chip>{msgs} msgs</Chip> : null}
         </div>
+      </div>
+
+      <div style={{ justifySelf: 'start' }}>
+        {c.spamScore != null ? (
+          <Confidence score={c.spamScore} />
+        ) : (
+          <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-faint)' }}>—</span>
+        )}
       </div>
 
       <div style={{ justifySelf: 'start' }}>

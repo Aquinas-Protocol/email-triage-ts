@@ -63,6 +63,28 @@ describe('Email-cull REST API (e2e)', () => {
     expect(res.body.candidates).toHaveLength(2);
   });
 
+  it('persists spam score and sanitizes reasons (drops blanks, caps count + length)', async () => {
+    const { scanId } = await service.saveScan({
+      candidates: [
+        {
+          threadIdOpaque: encodeThreadId('THREAD_SCORED', SECRET),
+          subject: 'Scored',
+          fromAddr: 'promo@example-sender.test',
+          spamScore: 92,
+          spamReasons: ['x'.repeat(300), '', '   ', 'r2', 'r3', 'r4', 'r5', 'r6'],
+        },
+      ],
+    });
+    const { candidates } = (await service.getScanWithCandidates(scanId))!;
+    expect(candidates).toHaveLength(1);
+    const c = candidates[0];
+    expect(c.spamScore).toBe(92);
+    expect(c.spamReasons).not.toBeNull();
+    expect(c.spamReasons!.length).toBeLessThanOrEqual(5); // array capped
+    expect(c.spamReasons!.every((r) => r.trim().length > 0)).toBe(true); // blanks dropped
+    expect(c.spamReasons![0].length).toBeLessThanOrEqual(200); // each truncated
+  });
+
   it('GET /scans/:id 404s for an unknown scan', async () => {
     await request(server()).get('/api/email-cull/scans/missing').expect(404);
   });

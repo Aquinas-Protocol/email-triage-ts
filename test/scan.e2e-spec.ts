@@ -10,6 +10,7 @@ import { makeDynamoClient } from '../src/dynamo/client';
 import { recreateTables } from '../src/dynamo/tables';
 import { FixtureGmailAdapter } from '../src/gmail/fixture-gmail.adapter';
 import { GmailPort, GmailThread } from '../src/gmail/gmail.port';
+import { ScoreableEmail, SpamScore, SpamScorer } from '../src/scoring/spam-scorer.port';
 import { AppModule } from '../src/app.module';
 
 const SECRET = 'scan-e2e-secret';
@@ -26,6 +27,20 @@ const thread = (i: number): GmailThread => ({
   snippet: 'limited time offer',
   lastDate: '2026-03-01T00:00:00.000Z',
 });
+
+// Deterministic scorer override: keeps candidate counts exact and decoupled from
+// the fixture hash. `scoreFn` is reset before each test and tuned per case.
+const scorerStub = {
+  scoreFn: (_email: ScoreableEmail): number => 99,
+  score(email: ScoreableEmail): Promise<SpamScore> {
+    return Promise.resolve({
+      score: this.scoreFn(email),
+      reasons: ['stub'],
+      promptId: 'stub',
+      promptVersion: 'v0',
+    });
+  },
+};
 
 /**
  * Minimal HTTP-level SSE consumer. The ledger gateway is a cold
@@ -91,7 +106,10 @@ describe('Scan trigger endpoint (e2e)', () => {
   let port: number;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(SpamScorer)
+      .useValue(scorerStub)
+      .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.listen(0); // a real socket is needed for the HTTP SSE consumer
@@ -100,7 +118,10 @@ describe('Scan trigger endpoint (e2e)', () => {
     client = makeDynamoClient(cfg);
   });
 
-  beforeEach(() => recreateTables(client, cfg));
+  beforeEach(() => {
+    scorerStub.scoreFn = () => 99; // all-pass by default
+    return recreateTables(client, cfg);
+  });
 
   afterAll(async () => {
     await app.close();
@@ -129,6 +150,29 @@ describe('Scan trigger endpoint (e2e)', () => {
 
     const list = await request(server()).get('/api/email-cull/scans').expect(200);
     expect(list.body.scans.map((s: { scanId: string }) => s.scanId)).toContain(res.body.scanId);
+  });
+
+  it('POST /scan filters threads scoring below the criteria threshold', async () => {
+    await seedInbox(3);
+    scorerStub.scoreFn = (e) => (e.subject === 'Subject 1' ? 10 : 99); // one below the default 85
+
+    const stream = openLedgerStream(port);
+    await stream.connected;
+    const scanCreated = stream.next((e) => e.event === 'scan.created');
+
+    const res = await request(server()).post('/api/email-cull/scan').expect(201);
+    expect(res.body.stored).toBe(2); // 1 of 3 filtered out
+
+    const evt = await scanCreated;
+    expect(evt).toMatchObject({ event: 'scan.created', scanId: res.body.scanId, candidateCount: 2 });
+    stream.close();
+
+    const detail = await request(server()).get(`/api/email-cull/scans/${res.body.scanId}`).expect(200);
+    expect(detail.body.scan.scannedCount).toBe(3); // scanned 3, proposed 2
+    expect(detail.body.scan.cullThreshold).toBe(85); // per-scan threshold audit
+    expect(detail.body.candidates).toHaveLength(2);
+    expect(detail.body.candidates[0].spamScore).toBe(99);
+    expect(detail.body.candidates[0].spamReasons).toEqual(['stub']);
   });
 
   it('POST /scan on an empty inbox stores zero candidates (zero-candidate branch)', async () => {

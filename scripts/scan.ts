@@ -7,6 +7,7 @@ import { EmailCullRepository } from '../src/cull/email-cull.repository';
 import { EmailCullService } from '../src/cull/email-cull.service';
 import { ScannerService } from '../src/cull/scanner.service';
 import { FixtureGmailAdapter } from '../src/gmail/fixture-gmail.adapter';
+import { FixtureSpamScorer } from '../src/scoring/fixture-spam-scorer';
 
 /**
  * The scanner CLI — proposes the fixture inbox as cull candidates. The proposal
@@ -27,7 +28,13 @@ async function main(): Promise<void> {
   const criteria = new CriteriaService(join(process.cwd(), 'fixtures', 'criteria.example.md'));
   const service = new EmailCullService(repo, criteria, new SystemClock(), secret);
 
-  const res = await new ScannerService(gmail, service, secret).scan();
+  const res = await new ScannerService(
+    gmail,
+    service,
+    secret,
+    new FixtureSpamScorer(),
+    criteria,
+  ).scan();
   console.log(`Scan ${res.scanId}: proposed ${res.stored} candidate(s).`);
 }
 

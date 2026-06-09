@@ -1,0 +1,40 @@
+{"email":{"subject":"50% off ends tonight","fromAddr":"deals@example-shop.test","snippet":"Limited time offer just for you — shop now before midnight"},"label":"spam","gold_score":95}
+{"email":{"subject":"Flash sale: members only","fromAddr":"promo@example-sender.test","snippet":"Unlock your exclusive member pricing before midnight"},"label":"spam","gold_score":92}
+{"email":{"subject":"You won a $1,000 gift card!","fromAddr":"rewards@example-prizes.test","snippet":"Claim your prize now — just confirm your details to receive it"},"label":"spam","gold_score":97}
+{"email":{"subject":"Final hours to save big","fromAddr":"offers@example-deals.test","snippet":"Unsubscribe anytime. Don't miss our biggest sale of the year"},"label":"spam","gold_score":90}
+{"email":{"subject":"Re-engage: we miss you","fromAddr":"hello@example-deals.test","snippet":"Here is 20% off to come back and shop our new arrivals"},"label":"spam","gold_score":88}
+{"email":{"subject":"Your crypto account needs verification","fromAddr":"security@example-coinz.test","snippet":"Verify now to avoid suspension and claim your 0.5 BTC bonus"},"label":"spam","gold_score":94}
+{"email":{"subject":"Someone viewed your profile","fromAddr":"match@example-dating.test","snippet":"Hot singles in your area — click to see who is interested"},"label":"spam","gold_score":96}
+{"email":{"subject":"Increase your followers fast","fromAddr":"growth@example-socialboost.test","snippet":"Buy 10k real followers today, only a few slots left"},"label":"spam","gold_score":93}
+{"email":{"subject":"Weekly deals newsletter","fromAddr":"newsletter@example-source.test","snippet":"This week's top discounts and exclusive coupon codes inside"},"label":"spam"}
+{"email":{"subject":"Act now: mortgage rates just dropped","fromAddr":"rates@example-loanz.test","snippet":"Refinance today and save thousands — you're pre-approved"},"label":"spam","gold_score":89}
+{"email":{"subject":"Congratulations, you've been selected","fromAddr":"survey@example-rewards.test","snippet":"Complete this short survey to receive your exclusive reward"},"label":"spam","gold_score":91}
+{"email":{"subject":"Last chance: your cart is expiring","fromAddr":"cart@example-shop.test","snippet":"Your items are almost gone — checkout now to lock in the price"},"label":"spam"}
+{"email":{"subject":"Lose 10 lbs in 2 weeks","fromAddr":"health@example-slimfit.test","snippet":"Doctors hate this one weird trick — try it risk free today"},"label":"spam","gold_score":96}
+{"email":{"subject":"Your invoice is overdue — pay immediately","fromAddr":"billing@example-phish.test","snippet":"Click here to settle your balance now or face account penalties"},"label":"spam","gold_score":90}
+{"email":{"subject":"Exclusive VIP offer just for you","fromAddr":"vip@example-luxe.test","snippet":"Members save 40% this weekend only — your code is inside"},"label":"spam"}
+{"email":{"subject":"Free trial ending — upgrade now","fromAddr":"promo@example-saas.test","snippet":"Upgrade to keep your data and get 50% off your first year"},"label":"spam"}
+{"email":{"subject":"Win a free iPhone 16","fromAddr":"giveaway@example-prizes.test","snippet":"Enter our giveaway now — no purchase necessary, ends soon"},"label":"spam","gold_score":95}
+{"email":{"subject":"Boost your SEO rankings overnight","fromAddr":"seo@example-rankz.test","snippet":"Guaranteed page-one results, pay nothing upfront, act fast"},"label":"spam","gold_score":92}
+{"email":{"subject":"Your package could not be delivered","fromAddr":"delivery@example-parcel-phish.test","snippet":"Pay a small redelivery fee to reschedule — click to confirm"},"label":"spam","gold_score":88}
+{"email":{"subject":"Black Friday preview — early access","fromAddr":"sales@example-shop.test","snippet":"Early access deals inside, shop the preview before everyone else"},"label":"spam"}
+{"email":{"subject":"Your invoice #4821 is ready","fromAddr":"billing@example-corp.test","snippet":"Attached is your receipt for last month's subscription"},"label":"ham","gold_score":8}
+{"email":{"subject":"Re: project sync notes","fromAddr":"colleague@example-team.test","snippet":"Thanks for the update, I added two comments to the doc"},"label":"ham","gold_score":4}
+{"email":{"subject":"Your package was delivered","fromAddr":"notify@example-ship.test","snippet":"Order #1190 was left at the front door at 2:14pm"},"label":"ham","gold_score":10}
+{"email":{"subject":"Password reset request","fromAddr":"no-reply@example-accounts.test","snippet":"Use code 481920 to reset your password. If this wasn't you, ignore this email."},"label":"ham","gold_score":12}
+{"email":{"subject":"Security alert: new sign-in","fromAddr":"security@example-accounts.test","snippet":"A new sign-in to your account from Chrome on macOS was detected"},"label":"ham","gold_score":15}
+{"email":{"subject":"Meeting moved to 3pm","fromAddr":"manager@example-team.test","snippet":"Pushed our 1:1 to 3pm today, the calendar invite is updated"},"label":"ham","gold_score":3}
+{"email":{"subject":"Your receipt from Corner Cafe","fromAddr":"receipts@example-pos.test","snippet":"Thanks for your purchase — your total was $12.40"},"label":"ham","gold_score":9}
+{"email":{"subject":"Flight confirmation ABC123","fromAddr":"itinerary@example-air.test","snippet":"Your flight to Phoenix is confirmed for March 5 at 8:10am"},"label":"ham","gold_score":7}
+{"email":{"subject":"Can you review my PR?","fromAddr":"dev@example-team.test","snippet":"Opened a PR for the auth fix, would love your eyes when you have a sec"},"label":"ham","gold_score":5}
+{"email":{"subject":"Lunch tomorrow?","fromAddr":"friend@example-personal.test","snippet":"Want to grab lunch around noon near the office?"},"label":"ham","gold_score":2}
+{"email":{"subject":"Your monthly statement is available","fromAddr":"statements@example-bank.test","snippet":"Your March statement is ready to view in online banking"},"label":"ham","gold_score":11}
+{"email":{"subject":"Appointment reminder: dentist Fri 9am","fromAddr":"reminders@example-clinic.test","snippet":"This is a reminder for your cleaning appointment on Friday"},"label":"ham","gold_score":8}
+{"email":{"subject":"Notes from today's standup","fromAddr":"scrum@example-team.test","snippet":"Summary of blockers and action items from today is attached"},"label":"ham","gold_score":6}
+{"email":{"subject":"Your order has shipped","fromAddr":"orders@example-store.test","snippet":"Tracking number 1Z999, estimated delivery Thursday"},"label":"ham","gold_score":13}
+{"email":{"subject":"Welcome to the team!","fromAddr":"hr@example-corp.test","snippet":"Here is your onboarding checklist for your first week with us"},"label":"ham"}
+{"email":{"subject":"Invoice paid — thank you","fromAddr":"ar@example-vendor.test","snippet":"We received your payment of $240, the receipt is attached"},"label":"ham","gold_score":7}
+{"email":{"subject":"Code review feedback","fromAddr":"lead@example-team.test","snippet":"Left a few comments, mostly nits, nice work overall"},"label":"ham","gold_score":4}
+{"email":{"subject":"Your subscription renews soon","fromAddr":"billing@example-saas.test","snippet":"Your annual plan renews on April 1 for $99"},"label":"ham"}
+{"email":{"subject":"Reset your 2FA device","fromAddr":"no-reply@example-accounts.test","snippet":"You requested to reset two-factor authentication on your account"},"label":"ham","gold_score":14}
+{"email":{"subject":"Quarterly report attached","fromAddr":"finance@example-corp.test","snippet":"Please find the Q1 financials attached for your review"},"label":"ham","gold_score":6}

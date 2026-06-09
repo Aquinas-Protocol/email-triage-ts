@@ -2,7 +2,7 @@
 
 A **NestJS + TypeScript + DynamoDB** sample of a human-in-the-loop **email-triage (cull) pipeline**: a scheduled scanner proposes promotional threads for deletion, a human approves per-thread, and a separate worker trashes the approved ones — with a crash-safe state machine throughout.
 
-It is a sanitized port of the email-cull subsystem from **[Domo](https://github.com/Aquinas-Protocol/domo)** (the public mirror of a personal automation platform), where the original runs in **Python / FastAPI / SQLite**. This repo demonstrates the *same design instincts* on a **NestJS / AWS** stack: an HMAC-signed opaque-token boundary, a SHA-256 criteria audit, and a compare-and-set status machine re-expressed as **DynamoDB conditional writes**.
+It is a sanitized port of the email-cull subsystem from **[Domo](https://github.com/Aquinas-Protocol/domo)** (the public mirror of a personal automation platform), where the original runs in **Python / FastAPI / SQLite**. This repo demonstrates the *same design instincts* on a **NestJS / AWS** stack: an HMAC-signed opaque-token boundary, a SHA-256 criteria audit, a compare-and-set status machine re-expressed as **DynamoDB conditional writes**, and an **LLM spam scorer behind a full evaluation harness** (see [Spam scoring](#spam-scoring) and [Evaluations](#evaluations)).
 
 Everything is fictional — generic `*.test` senders, no credentials, no personal data. It runs entirely against **DynamoDB Local**.
 
@@ -42,8 +42,8 @@ npm run seed && npm run scan # seed the fixture inbox, propose a scan
 A small **React + Vite + TypeScript** operator UI lives in [`web/`](web/). It builds to static assets that the API serves from `public/` via `ServeStaticModule` — **same origin as the API**, so there is no CORS and the live ledger streams over a plain `EventSource`. Every view is backed entirely by the real API; nothing is mocked, and no field is shown that the backend doesn't actually produce.
 
 - **Scans** — recent scans with live state-machine badges and a **Run scan** button (the in-process `POST /api/email-cull/scan` trigger, which also makes `scan.created` stream over SSE).
-- **Scan detail** — the candidate queue: per-thread approve/keep, bulk decisions, an **Apply approved** confirmation step, and the `criteriaHash` / `criteriaVersion` / `warnings` audit header.
-- **Criteria** — renders `GET …/criteria` (the cull rules plus the absolute never-cull allowlist), version-stamped.
+- **Scan detail** — the candidate queue: per-thread **spam confidence + reason chips**, approve/keep, bulk decisions, an **Apply approved** confirmation step, and the `criteriaHash` / `criteriaVersion` / threshold audit header.
+- **Criteria** — renders `GET …/criteria` (the cull rules plus the absolute never-cull allowlist), version-stamped, with the **Setup Email Cull Flag** modal to tune the threshold + signals.
 - **SSE ledger** — a live drawer over `GET …/ledger`, one colour-coded row per lifecycle event.
 
 ```bash
@@ -76,6 +76,52 @@ scanner ─▶ scan ─▶ [pending] ─decisions─▶ [reviewing] ─apply─�
 
 ---
 
+## Spam scoring
+
+The scanner doesn't propose every inbox thread — it **scores each one with an LLM and proposes only those above a threshold**. This is the judgment Domo's Curator agent makes from persona + criteria; here it's formalized as a typed, eval-gated `SpamScorer` port (the same adapter shape as `GmailPort`).
+
+- **`LlmSpamScorer`** ([src/scoring/llm-spam-scorer.ts](src/scoring/llm-spam-scorer.ts)) calls **Claude Haiku 4.5** (`claude-haiku-4-5-20251001`, pinned for reproducible evals) via **strict tool use**, returning `{ score: 0–100, reasons: string[] }`. Structured output ignores numeric bounds, so the score is clamped client-side and an empty `reasons` is rejected. The key comes from `ANTHROPIC_API_KEY` — never committed.
+- **`FixtureSpamScorer`** ([src/scoring/fixture-spam-scorer.ts](src/scoring/fixture-spam-scorer.ts)) is a deterministic, content-hashed stand-in — the **default adapter**, so the whole test suite and `npm run demo` run with zero credentials. Opt into the real model with `SPAM_SCORER=llm`.
+- **Threshold + signals** live in the criteria frontmatter ([fixtures/criteria.example.md](fixtures/criteria.example.md)), so editing them re-stamps the `criteria_hash` audit for free. The dashboard's **"Setup Email Cull Flag"** modal — the one SIFT design surface in this repo ([docs/design/sift-handoff](docs/design/sift-handoff)) — saves them via `POST …/criteria/cull-flag` and streams a `criteria.updated` event over the ledger. Each scan records the threshold in force; editing the flag never rescores history.
+- **Prompt lifecycle** is stubbed at the `PROMPT_ID` / `PROMPT_VERSION` seam ([src/scoring/spam-scorer.port.ts](src/scoring/spam-scorer.port.ts)) — where a registry like **Langfuse** would resolve a versioned prompt. **Multi-provider** (OpenAI / Google behind the same port) is the next layer up; one provider keeps the scope honest.
+
+> Two of the five cull-flag signals (suspicious attachments, foreign reply-to) reference data not in the sanitized `{subject, fromAddr, snippet}` fixture — they shape the model's attention; full header/attachment inspection is the next layer up.
+
+## Evaluations
+
+A standalone harness ([`evals/`](evals/), run with `tsx` — **not** part of the Jest suite) holds the scorer accountable across the four scorer types a real eval system needs:
+
+| Scorer | Catches |
+|---|---|
+| Schema validation | structured-output regressions on model swaps |
+| Exact-match @ threshold 85 | spam/ham agreement vs the gold label → precision / recall / F1 |
+| Numeric tolerance (±10) | score drift vs a human `gold_score` (labeled subset) |
+| LLM-as-judge | "right answer, hallucinated reasoning" — a second Haiku judges whether the reasons justify the score |
+
+Every model call is content-addressed and the gold responses are committed, so **CI runs the harness with no API key** ([.github/workflows/evals.yml](.github/workflows/evals.yml)) — free, deterministic, and gated: precision or recall below `baseline − tolerance` fails the build, and the diff is posted as a PR comment.
+
+**Latest run** — `claude-haiku-4-5`, 40 examples, lifted verbatim from [`evals/metrics.md`](evals/metrics.md):
+
+| Metric | Value |
+|---|---|
+| Precision @85 | 0.938 |
+| Recall @85 | 0.750 |
+| F1 @85 | 0.833 |
+| Structured-output valid | 100.0% |
+| Numeric tolerance (±10, n=33) | 90.9% |
+| LLM-judge agreement (n=40) | 90.0% |
+
+<sub>confusion @85: tp=15 fp=1 fn=5 tn=19 — precision is high (the scorer flags only when confident); the 5 misses are borderline gray-mail, which is precisely the precision/recall tradeoff the threshold slider tunes.</sub>
+
+```bash
+npm run eval            # against committed gold — keyless, deterministic
+npm run eval:refresh    # regenerate gold from the live model (needs ANTHROPIC_API_KEY)
+```
+
+See [evals/README.md](evals/README.md) for the cache layering and how to add a labeled example.
+
+---
+
 ## Python (Domo) → TypeScript map
 
 | Concept (Python original) | TypeScript port |
@@ -88,6 +134,8 @@ scanner ─▶ scan ─▶ [pending] ─decisions─▶ [reviewing] ─apply─�
 | Apply subprocess (`scripts/gmail_cull_apply.py`) | [`apply.main.ts`](src/apply/apply.main.ts) + [`apply-runner.ts`](src/apply/apply-runner.ts) |
 | Mission Control routes (`web/routes.py`) | [`email-cull.controller.ts`](src/cull/email-cull.controller.ts) |
 | Mission Control SSE ledger (`data: {json}\n\n`) | [`ledger.gateway.ts`](src/cull/ledger.gateway.ts) (`@Sse()`) |
+| Curator agent's LLM thread judgment (`agents/curator.md` + criteria) | [`src/scoring/`](src/scoring/) — `SpamScorer` port + `LlmSpamScorer` (Haiku 4.5 structured output), **formalized** as a typed, eval-gated scorer |
+| `criteria_hash` audit, extended to the cull flag | [`criteria.service.ts`](src/criteria/criteria.service.ts) `setCullFlag` — threshold + signals in frontmatter re-stamp the hash |
 
 ---
 
@@ -107,7 +155,7 @@ scanner ─▶ scan ─▶ [pending] ─decisions─▶ [reviewing] ─apply─�
 
 **Right-sized GSI.** `GSI1` uses a constant partition key (`SCAN`) — correct and simplest at low write volume; at scale it's a known single-partition hot key, mitigated by partitioning on status (`STATUS#<status>`). Noted, not built — list-recent is unscoped and the constant key serves it in one query.
 
-**Simplifications vs. Domo.** The scanner proposes every inbox thread (Domo uses an LLM to judge each against the criteria); the `criteria_hash` audit is still recorded. Gmail is a DynamoDB-backed fixture, so the repo runs with zero credentials — the real OAuth adapter is a documented stub.
+**Simplifications vs. Domo.** The scanner scores each thread with an LLM and proposes only those above the cull-threshold — formalizing what Domo's Curator agent does from persona + criteria (see [Spam scoring](#spam-scoring)). The default `FixtureSpamScorer` keeps the suite hermetic; the live Haiku path is opt-in via `SPAM_SCORER=llm`. Gmail is a DynamoDB-backed fixture, so the repo runs with zero credentials — the real OAuth adapter is a documented stub.
 
 ---
 
@@ -116,6 +164,7 @@ scanner ─▶ scan ─▶ [pending] ─decisions─▶ [reviewing] ─apply─�
 ```bash
 npm test          # unit + integration (auto-launches DynamoDB Local)
 npm run test:e2e  # supertest against the live API
+npm run eval      # spam-scorer eval harness (keyless, against committed gold)
 ```
 
 Coverage: token parity vs. the frozen Python vector; signed-token rejection, dedup, cap, ordinal order, commit-marker visibility; every guarded transition from valid and invalid states; the 24h expiry boundary (injected clock); apply success, the stale-thread guard, retry-vs-terminal `markApplyResult`, and crash reconciliation both ways; the full REST surface (200/400/404/409); the in-process scan trigger streaming `scan.created` over a live SSE connection; and SSE lifecycle emission.

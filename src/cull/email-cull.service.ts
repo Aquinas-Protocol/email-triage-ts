@@ -3,7 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { v7 as uuidv7 } from 'uuid';
 import { ApplyRunner } from '../apply/apply-runner';
 import { Clock } from '../common/clock';
-import { CriteriaService } from '../criteria/criteria.service';
+import { CriteriaService, CriteriaSnapshot } from '../criteria/criteria.service';
 import { decodeThreadId } from '../tokens/thread-token';
 import { LEDGER_EVENT } from './ledger.events';
 import {
@@ -12,6 +12,8 @@ import {
   MATCH_REASON_MAX,
   QUERY_USED_MAX,
   SNIPPET_MAX,
+  SPAM_REASON_MAX,
+  SPAM_REASONS_MAX,
   STALE_SCAN_HOURS,
   SUBJECT_MAX,
 } from './cull.constants';
@@ -69,7 +71,7 @@ export class EmailCullService {
     if (rejectedToken) warnings.push(`rejected_unsigned(${rejectedToken})`);
     if (droppedDuplicate) warnings.push(`dedup(${droppedDuplicate})`);
 
-    const { criteriaHash, criteriaVersion } = this.criteria.snapshot();
+    const { criteriaHash, criteriaVersion, cullThreshold } = this.criteria.snapshot();
     const scanId = uuidv7();
 
     const candidates: CullCandidate[] = kept.map((c, ordinal) => ({
@@ -83,6 +85,8 @@ export class EmailCullService {
       lastDate: c.lastDate ?? null,
       messageCount: c.messageCount ?? null,
       matchReason: truncate(c.matchReason, MATCH_REASON_MAX),
+      spamScore: c.spamScore ?? null,
+      spamReasons: cleanReasons(c.spamReasons),
       decision: 'pending',
       decidedAt: null,
       appliedAt: null,
@@ -101,6 +105,7 @@ export class EmailCullService {
       appliedCount: 0,
       criteriaVersion,
       criteriaHash,
+      cullThreshold,
       queryUsed: truncate(input.queryUsed, QUERY_USED_MAX),
       scannedCount: input.scannedCount ?? null,
       warnings,
@@ -202,6 +207,16 @@ export class EmailCullService {
     return { updated, ignored };
   }
 
+  /** Stream a criteria.updated event so the dashboard ledger reflects cull-flag edits. */
+  emitCriteriaUpdated(snapshot: CriteriaSnapshot): void {
+    this.emitter?.emit(LEDGER_EVENT, {
+      event: 'criteria.updated',
+      criteriaVersion: snapshot.criteriaVersion,
+      threshold: snapshot.cullThreshold,
+      signals: snapshot.cullSignals,
+    });
+  }
+
   /** Atomic reviewing -> applying. Returns false (caller -> 409) from any other state. */
   transitionToApplying(scanId: string): Promise<boolean> {
     return this.repo.transitionToApplying(scanId);
@@ -268,4 +283,18 @@ export class EmailCullService {
 function truncate(value: string | undefined | null, limit: number): string | null {
   if (value == null) return null;
   return value.length <= limit ? value : value.slice(0, limit - 1) + '…';
+}
+
+/**
+ * Sanitize untrusted LLM-produced reasons before persistence/UI: drop blanks,
+ * cap the array length, and truncate each string. Capping count alone is not
+ * enough — a single reason could be arbitrarily long.
+ */
+function cleanReasons(reasons: string[] | undefined | null): string[] | null {
+  if (!reasons?.length) return null;
+  const cleaned = reasons
+    .filter((r) => typeof r === 'string' && r.trim().length > 0)
+    .slice(0, SPAM_REASONS_MAX)
+    .map((r) => truncate(r, SPAM_REASON_MAX)!);
+  return cleaned.length ? cleaned : null;
 }

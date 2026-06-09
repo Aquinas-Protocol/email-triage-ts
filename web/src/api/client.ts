@@ -5,6 +5,7 @@ import {
   DecisionInput,
   SaveScanResult,
   ScanSummary,
+  SpamSignal,
 } from './types';
 
 // Relative paths only: same-origin in prod (served from public/), proxied in dev.
@@ -66,6 +67,13 @@ export const api = {
     ),
 
   getCriteria: () => fetch(`${BASE}/criteria`).then((r) => handle<CriteriaDoc>(r)),
+
+  setCullFlag: (body: { threshold: number; signals: SpamSignal[] }) =>
+    fetch(`${BASE}/criteria/cull-flag`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify(body),
+    }).then((r) => handle<CriteriaDoc>(r)),
 
   triggerScan: () => fetch(`${BASE}/scan`, { method: 'POST' }).then((r) => handle<SaveScanResult>(r)),
 };

@@ -1,10 +1,13 @@
 // Mirrors the backend domain shapes verbatim (src/cull/cull.types.ts +
-// src/cull/ledger.events.ts) so the client can't silently drift. NOTE: there is
-// deliberately NO score/confidence and NO size field — the backend has neither.
+// src/cull/ledger.events.ts) so the client can't silently drift. The backend now
+// produces a per-candidate spamScore/spamReasons (the LLM scorer) and a per-scan
+// cullThreshold; there is still no size field.
 
 export type ScanStatus = 'pending' | 'reviewing' | 'applying' | 'applied' | 'failed' | 'expired';
 
 export type Decision = 'pending' | 'approve' | 'reject';
+
+export type SpamSignal = 'tld' | 'phishing' | 'foreign' | 'attach' | 'bulk';
 
 export interface ScanSummary {
   scanId: string;
@@ -23,6 +26,7 @@ export interface CullScan {
   appliedCount: number;
   criteriaVersion: number | null;
   criteriaHash: string | null;
+  cullThreshold: number | null;
   queryUsed: string | null;
   scannedCount: number | null;
   warnings: string[];
@@ -40,6 +44,8 @@ export interface CullCandidate {
   lastDate: string | null;
   messageCount: number | null;
   matchReason: string | null;
+  spamScore: number | null;
+  spamReasons: string[] | null;
   decision: Decision;
   decidedAt: string | null;
   appliedAt: string | null;
@@ -57,6 +63,10 @@ export interface SaveScanResult {
 export interface CriteriaDoc {
   path: string;
   content: string;
+  criteriaVersion: number | null;
+  criteriaHash: string | null;
+  cullThreshold: number | null;
+  cullSignals: SpamSignal[];
 }
 
 export interface DecisionInput {
@@ -69,4 +79,10 @@ export type LedgerEvent =
   | { event: 'decision.recorded'; scanId: string; updated: number }
   | { event: 'apply.started'; scanId: string }
   | { event: 'apply.candidate'; scanId: string; candidateId: string; ok: boolean; applyError?: string }
-  | { event: 'apply.finished'; scanId: string; status: string; appliedCount: number };
+  | { event: 'apply.finished'; scanId: string; status: string; appliedCount: number }
+  | {
+      event: 'criteria.updated';
+      criteriaVersion: number | null;
+      threshold: number | null;
+      signals: SpamSignal[];
+    };

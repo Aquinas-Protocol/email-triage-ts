@@ -75,28 +75,29 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
 
 /** Map a real ledger event to the drawer's coloured label + human message. */
 export function describeLedgerEvent(e: LedgerEvent): { label: string; color: string; msg: string } {
-  const sid = shortId(e.scanId);
+  // `sid` is computed per-case: criteria.updated carries no scanId, so a single
+  // top-level shortId(e.scanId) would not type-check across the whole union.
   switch (e.event) {
     case 'scan.created':
       return {
         label: 'SCAN',
         color: 'var(--ink-faint)',
-        msg: `Scan ${sid} · ${e.candidateCount} candidate(s) flagged`,
+        msg: `Scan ${shortId(e.scanId)} · ${e.candidateCount} candidate(s) flagged`,
       };
     case 'decision.recorded':
       return {
         label: 'DECISION',
         color: 'var(--accent)',
-        msg: `${e.updated} decision(s) recorded · ${sid}`,
+        msg: `${e.updated} decision(s) recorded · ${shortId(e.scanId)}`,
       };
     case 'apply.started':
-      return { label: 'APPLY', color: 'var(--accent)', msg: `Apply started · ${sid}` };
+      return { label: 'APPLY', color: 'var(--accent)', msg: `Apply started · ${shortId(e.scanId)}` };
     case 'apply.candidate':
       return e.ok
         ? {
             label: 'CULL',
             color: 'var(--danger)',
-            msg: `Trashed ${shortId(e.candidateId)} · ${sid}`,
+            msg: `Trashed ${shortId(e.candidateId)} · ${shortId(e.scanId)}`,
           }
         : {
             label: 'FAIL',
@@ -107,7 +108,13 @@ export function describeLedgerEvent(e: LedgerEvent): { label: string; color: str
       return {
         label: 'DONE',
         color: e.status === 'applied' ? 'var(--safe)' : 'var(--danger)',
-        msg: `Apply finished (${e.status}) · ${e.appliedCount} trashed · ${sid}`,
+        msg: `Apply finished (${e.status}) · ${e.appliedCount} trashed · ${shortId(e.scanId)}`,
+      };
+    case 'criteria.updated':
+      return {
+        label: 'CRITERIA',
+        color: 'var(--accent)',
+        msg: `Cull flag updated · threshold ${e.threshold ?? '—'}% · v${e.criteriaVersion ?? '—'}`,
       };
   }
 }

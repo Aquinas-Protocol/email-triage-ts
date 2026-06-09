@@ -9,6 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { CriteriaService } from '../criteria/criteria.service';
+import { CriteriaCullFlagDto } from './dto/criteria-cull-flag.dto';
 import { DecisionsDto } from './dto/decisions.dto';
 import { EmailCullService } from './email-cull.service';
 import { ScannerService } from './scanner.service';
@@ -68,6 +69,18 @@ export class EmailCullController {
 
   @Get('criteria')
   criteriaDoc() {
-    return this.criteria.content();
+    // Document body + audit snapshot (version/hash/threshold/signals) so the
+    // dashboard header and the cull-flag modal hydrate from one call.
+    return { ...this.criteria.content(), ...this.criteria.snapshot() };
+  }
+
+  @Post('criteria/cull-flag')
+  @HttpCode(200)
+  setCullFlag(@Body() body: CriteriaCullFlagDto) {
+    // Writes the criteria file (re-stamps criteriaHash, bumps the version) and
+    // streams a criteria.updated event over the SSE ledger.
+    const snapshot = this.criteria.setCullFlag(body);
+    this.service.emitCriteriaUpdated(snapshot);
+    return { ...this.criteria.content(), ...snapshot };
   }
 }

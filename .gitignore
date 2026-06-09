@@ -23,3 +23,6 @@
 
 # local DynamoDB data (if a runtime writes a shared-local db file)
 /.dynamodb
+
+# eval response cache — gold responses are committed under evals/fixtures/
+/evals/.cache

@@ -2,6 +2,8 @@
 title: "Email Cull Criteria (Sample)"
 type: concept
 criteria-version: 3
+cull-threshold: 85
+cull-signals: tld, phishing, foreign
 default-window-hours: 168
 ---
 

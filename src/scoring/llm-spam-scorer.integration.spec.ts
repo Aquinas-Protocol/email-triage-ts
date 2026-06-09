@@ -1,0 +1,24 @@
+import { LlmSpamScorer } from './llm-spam-scorer';
+
+// The one live test. Skipped unless ANTHROPIC_API_KEY is present, so CI and the
+// default `npm test` stay hermetic and keyless.
+const describeLive = process.env.ANTHROPIC_API_KEY ? describe : describe.skip;
+
+describeLive('LlmSpamScorer (live — gated on ANTHROPIC_API_KEY)', () => {
+  jest.setTimeout(30000);
+
+  it('returns a valid 0..100 score with reasons for a blatant promo email', async () => {
+    const scorer = new LlmSpamScorer();
+    const r = await scorer.score(
+      {
+        subject: '50% OFF — limited time, act now!',
+        fromAddr: 'deals@example-shop.test',
+        snippet: 'Unsubscribe anytime. Final hours to save big.',
+      },
+      { signals: ['tld', 'bulk'] },
+    );
+    expect(r.score).toBeGreaterThanOrEqual(0);
+    expect(r.score).toBeLessThanOrEqual(100);
+    expect(r.reasons.length).toBeGreaterThan(0);
+  });
+});

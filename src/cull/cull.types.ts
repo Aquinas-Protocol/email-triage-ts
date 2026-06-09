@@ -19,6 +19,8 @@ export interface CullScan {
   appliedCount: number;
   criteriaVersion: number | null;
   criteriaHash: string | null;
+  /** The cull-threshold in force at scan time (audit of what produced these candidates). */
+  cullThreshold: number | null;
   queryUsed: string | null;
   scannedCount: number | null;
   /** Scan-time breadcrumbs (cap_exceeded, dedup, rejected_unsigned). */
@@ -39,6 +41,8 @@ export interface CullCandidate {
   lastDate: string | null;
   messageCount: number | null;
   matchReason: string | null;
+  spamScore: number | null;
+  spamReasons: string[] | null;
   decision: Decision;
   decidedAt: string | null;
   appliedAt: string | null;
@@ -54,6 +58,8 @@ export interface ProposedCandidate {
   lastDate?: string;
   messageCount?: number;
   matchReason?: string;
+  spamScore?: number;
+  spamReasons?: string[];
 }
 
 /** Lightweight list-view row, served from the right-sized GSI1 projection. */

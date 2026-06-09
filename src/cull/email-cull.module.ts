@@ -11,6 +11,9 @@ import { ApplyEvent } from '../apply/apply-event';
 import { ApplyRunner, LocalSubprocessApplyRunner } from '../apply/apply-runner';
 import { FixtureGmailAdapter } from '../gmail/fixture-gmail.adapter';
 import { GmailPort } from '../gmail/gmail.port';
+import { FixtureSpamScorer } from '../scoring/fixture-spam-scorer';
+import { LlmSpamScorer } from '../scoring/llm-spam-scorer';
+import { SpamScorer } from '../scoring/spam-scorer.port';
 import { CullExceptionFilter } from './cull-exception.filter';
 import { EmailCullController } from './email-cull.controller';
 import { EmailCullRepository } from './email-cull.repository';
@@ -66,6 +69,15 @@ export const CRITERIA_PATH = Symbol('CRITERIA_PATH');
       inject: [DOC_CLIENT, DYNAMO_CONFIG, TOKEN_SECRET],
     },
     {
+      // Fixture by default (hermetic, zero credentials); SPAM_SCORER=llm selects
+      // the real Haiku 4.5 scorer (reads ANTHROPIC_API_KEY).
+      provide: SpamScorer,
+      useFactory: () =>
+        (process.env.SPAM_SCORER ?? 'fixture') === 'llm'
+          ? new LlmSpamScorer()
+          : new FixtureSpamScorer(),
+    },
+    {
       provide: ApplyRunner,
       useFactory: (emitter: EventEmitter2) =>
         new LocalSubprocessApplyRunner((e: ApplyEvent) => emitter.emit(LEDGER_EVENT, e)),
@@ -85,9 +97,14 @@ export const CRITERIA_PATH = Symbol('CRITERIA_PATH');
     },
     {
       provide: ScannerService,
-      useFactory: (gmail: GmailPort, cull: EmailCullService, secret: string) =>
-        new ScannerService(gmail, cull, secret),
-      inject: [GmailPort, EmailCullService, TOKEN_SECRET],
+      useFactory: (
+        gmail: GmailPort,
+        cull: EmailCullService,
+        secret: string,
+        scorer: SpamScorer,
+        criteria: CriteriaService,
+      ) => new ScannerService(gmail, cull, secret, scorer, criteria),
+      inject: [GmailPort, EmailCullService, TOKEN_SECRET, SpamScorer, CriteriaService],
     },
     { provide: APP_FILTER, useClass: CullExceptionFilter },
   ],
@@ -97,6 +114,7 @@ export const CRITERIA_PATH = Symbol('CRITERIA_PATH');
     EmailCullRepository,
     CriteriaService,
     GmailPort,
+    SpamScorer,
     ApplyRunner,
     DOC_CLIENT,
     DYNAMO_CONFIG,
