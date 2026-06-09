@@ -113,6 +113,10 @@ Every model call is content-addressed and the gold responses are committed, so *
 
 <sub>confusion @85: tp=15 fp=1 fn=5 tn=19 — precision is high (the scorer flags only when confident); the 5 misses are borderline gray-mail, which is precisely the precision/recall tradeoff the threshold slider tunes.</sub>
 
+### Eval-driven prompt iteration
+
+The harness isn't decorative — it drove a real fix. The first prompt (`spam-scorer@v1`) just asked the model to rate "how likely this is unwanted spam," and the eval caught the problem on the very first run: at the threshold of 85, **recall was only 0.45** — Haiku scored promotional and bulk mail conservatively, so 11 of 20 spam examples landed below the bar. The fix was prompt engineering the eval made measurable: I added explicit 0–100 score-band anchors (promotional / marketing / scam → 85–100; wanted personal / transactional → 0–25), **bumped `PROMPT_VERSION` to `v2`** — which invalidates the cached gold by design, the prompt-lifecycle discipline a registry like Langfuse formalizes — and regenerated. Recall jumped **0.45 → 0.75**, F1 **0.60 → 0.83**, and numeric-tolerance agreement **64% → 91%**, with precision holding at **0.94**. Find → measure → fix → re-baseline, in one iteration.
+
 ```bash
 npm run eval            # against committed gold — keyless, deterministic
 npm run eval:refresh    # regenerate gold from the live model (needs ANTHROPIC_API_KEY)
