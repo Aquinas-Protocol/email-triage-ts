@@ -4,6 +4,8 @@ name: evals
 # (no API key needed) and gates the baseline. Triggers only when the scorer, the
 # prompt, or the eval set changes.
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - 'src/scoring/**'
