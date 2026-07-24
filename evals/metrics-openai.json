@@ -1,0 +1,15 @@
+{
+  "n": 40,
+  "precision": 1,
+  "recall": 1,
+  "f1": 1,
+  "tp": 20,
+  "fp": 0,
+  "fn": 0,
+  "tn": 20,
+  "schemaPassRate": 1,
+  "tolerancePassRate": 1,
+  "toleranceN": 33,
+  "judgeAgreementRate": 1,
+  "judgeN": 40
+}

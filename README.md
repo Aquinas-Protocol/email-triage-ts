@@ -81,9 +81,10 @@ scanner ─▶ scan ─▶ [pending] ─decisions─▶ [reviewing] ─apply─�
 The scanner doesn't propose every inbox thread — it **scores each one with an LLM and proposes only those above a threshold**. This is the judgment Domo's Curator agent makes from persona + criteria; here it's formalized as a typed, eval-gated `SpamScorer` port (the same adapter shape as `GmailPort`).
 
 - **`LlmSpamScorer`** ([src/scoring/llm-spam-scorer.ts](src/scoring/llm-spam-scorer.ts)) calls **Claude Haiku 4.5** (`claude-haiku-4-5-20251001`, pinned for reproducible evals) via **strict tool use**, returning `{ score: 0–100, reasons: string[] }`. Structured output ignores numeric bounds, so the score is clamped client-side and an empty `reasons` is rejected. The key comes from `ANTHROPIC_API_KEY` — never committed.
-- **`FixtureSpamScorer`** ([src/scoring/fixture-spam-scorer.ts](src/scoring/fixture-spam-scorer.ts)) is a deterministic, content-hashed stand-in — the **default adapter**, so the whole test suite and `npm run demo` run with zero credentials. Opt into the real model with `SPAM_SCORER=llm`.
+- **`OpenAiSpamScorer`** ([src/scoring/openai-spam-scorer.ts](src/scoring/openai-spam-scorer.ts)) is the multi-provider peer — same port, same `{score, reasons}` contract, same shared prompt (`buildPrompt`), just against **OpenAI `gpt-4.1-mini`** (`gpt-4.1-mini-2025-04-14`, pinned). It uses OpenAI's idiomatic structured-outputs path, `response_format: { type: "json_schema", strict: true }`, rather than tool-calling. The key comes from `OPENAI_API_KEY`; opt in with `SPAM_SCORER=openai`. The eval harness compares both providers head-to-head on the same 40-example gold set — see [Evaluations](#evaluations).
+- **`FixtureSpamScorer`** ([src/scoring/fixture-spam-scorer.ts](src/scoring/fixture-spam-scorer.ts)) is a deterministic, content-hashed stand-in — the **default adapter**, so the whole test suite and `npm run demo` run with zero credentials. Opt into a real model with `SPAM_SCORER=llm` (Haiku) or `SPAM_SCORER=openai` (gpt-4.1-mini).
 - **Threshold + signals** live in the criteria frontmatter ([fixtures/criteria.example.md](fixtures/criteria.example.md)), so editing them re-stamps the `criteria_hash` audit for free. The dashboard's **"Setup Email Cull Flag"** modal — the one SIFT design surface in this repo ([docs/design/sift-handoff](docs/design/sift-handoff)) — saves them via `POST …/criteria/cull-flag` and streams a `criteria.updated` event over the ledger. Each scan records the threshold in force; editing the flag never rescores history.
-- **Prompt lifecycle** is stubbed at the `PROMPT_ID` / `PROMPT_VERSION` seam ([src/scoring/spam-scorer.port.ts](src/scoring/spam-scorer.port.ts)) — where a registry like **Langfuse** would resolve a versioned prompt. **Multi-provider** (OpenAI / Google behind the same port) is the next layer up; one provider keeps the scope honest.
+- **Prompt lifecycle** is stubbed at the `PROMPT_ID` / `PROMPT_VERSION` seam ([src/scoring/spam-scorer.port.ts](src/scoring/spam-scorer.port.ts)) — where a registry like **Langfuse** would resolve a versioned prompt. **Multi-provider** (Anthropic + OpenAI behind the same port) is live and eval-gated in both directions; Google would slot in at the same seam.
 
 > Two of the five cull-flag signals (suspicious attachments, foreign reply-to) reference data not in the sanitized `{subject, fromAddr, snippet}` fixture — they shape the model's attention; full header/attachment inspection is the next layer up.
 
@@ -100,26 +101,28 @@ A standalone harness ([`evals/`](evals/), run with `tsx` — **not** part of the
 
 Every model call is content-addressed and the gold responses are committed, so **CI runs the harness with no API key** ([.github/workflows/evals.yml](.github/workflows/evals.yml)) — free, deterministic, and gated: precision or recall below `baseline − tolerance` fails the build, and the diff is posted as a PR comment.
 
-**Latest run** — `claude-haiku-4-5`, 40 examples, lifted verbatim from [`evals/metrics.md`](evals/metrics.md):
+**Latest run** — 40 examples, same gold set, same prompt (`spam-scorer@v2` with score-band anchors), same DEFAULT_SIGNALS. Anthropic numbers lifted verbatim from [`evals/metrics.md`](evals/metrics.md); OpenAI numbers from [`evals/metrics-openai.md`](evals/metrics-openai.md).
 
-| Metric | Value |
-|---|---|
-| Precision @85 | 0.938 |
-| Recall @85 | 0.750 |
-| F1 @85 | 0.833 |
-| Structured-output valid | 100.0% |
-| Numeric tolerance (±10, n=33) | 90.9% |
-| LLM-judge agreement (n=40) | 90.0% |
+| Metric | Claude Haiku 4.5<br/>`claude-haiku-4-5-20251001` | OpenAI GPT-4.1 mini<br/>`gpt-4.1-mini-2025-04-14` |
+|---|---|---|
+| Precision @85 | 0.938 | 1.000 |
+| Recall @85 | 0.750 | 1.000 |
+| F1 @85 | 0.833 | 1.000 |
+| Structured-output valid | 100.0% | 100.0% |
+| Numeric tolerance (±10, n=33) | 90.9% | 100.0% |
+| LLM-judge agreement (n=40) | 90.0% | 100.0% |
 
-<sub>confusion @85: tp=15 fp=1 fn=5 tn=19 — precision is high (the scorer flags only when confident); the 5 misses are borderline gray-mail, which is precisely the precision/recall tradeoff the threshold slider tunes.</sub>
+<sub>Haiku confusion @85: tp=15 fp=1 fn=5 tn=19; OpenAI confusion @85: tp=20 fp=0 fn=0 tn=20. Both branches run the same 40-example gold set through the same shared prompt (`spam-scorer@v2`, with 0–100 score-band anchors) on the same seam; Haiku via strict tool use, GPT-4.1 mini via `response_format: json_schema` (strict). Small-set caveat: n=40 bounds no confidence intervals — the substantive finding is that the score-band anchors added in prompt v2 calibrate more sharply for GPT-4.1 mini than for Haiku on this corpus, not that GPT will hold a perfect score on a larger set. Regenerate either branch with `[EVAL_PROVIDER=openai] npm run eval:refresh`.</sub>
 
 ### Eval-driven prompt iteration
 
 The harness isn't decorative — it drove a real fix. The first prompt (`spam-scorer@v1`) just asked the model to rate "how likely this is unwanted spam," and the eval caught the problem on the very first run: at the threshold of 85, **recall was only 0.45** — Haiku scored promotional and bulk mail conservatively, so 11 of 20 spam examples landed below the bar. The fix was prompt engineering the eval made measurable: I added explicit 0–100 score-band anchors (promotional / marketing / scam → 85–100; wanted personal / transactional → 0–25), **bumped `PROMPT_VERSION` to `v2`** — which invalidates the cached gold by design, the prompt-lifecycle discipline a registry like Langfuse formalizes — and regenerated. Recall jumped **0.45 → 0.75**, F1 **0.60 → 0.83**, and numeric-tolerance agreement **64% → 91%**, with precision holding at **0.94**. Find → measure → fix → re-baseline, in one iteration.
 
 ```bash
-npm run eval            # against committed gold — keyless, deterministic
-npm run eval:refresh    # regenerate gold from the live model (needs ANTHROPIC_API_KEY)
+npm run eval                              # Anthropic branch — against committed gold, keyless
+npm run eval:refresh                      # regenerate Anthropic gold live (needs ANTHROPIC_API_KEY)
+EVAL_PROVIDER=openai npm run eval         # OpenAI branch — against its own committed gold, keyless
+EVAL_PROVIDER=openai npm run eval:refresh # regenerate OpenAI gold live (needs OPENAI_API_KEY)
 ```
 
 See [evals/README.md](evals/README.md) for the cache layering and how to add a labeled example.

@@ -13,6 +13,7 @@ import { FixtureGmailAdapter } from '../gmail/fixture-gmail.adapter';
 import { GmailPort } from '../gmail/gmail.port';
 import { FixtureSpamScorer } from '../scoring/fixture-spam-scorer';
 import { LlmSpamScorer } from '../scoring/llm-spam-scorer';
+import { OpenAiSpamScorer } from '../scoring/openai-spam-scorer';
 import { SpamScorer } from '../scoring/spam-scorer.port';
 import { CullExceptionFilter } from './cull-exception.filter';
 import { EmailCullController } from './email-cull.controller';
@@ -70,12 +71,19 @@ export const CRITERIA_PATH = Symbol('CRITERIA_PATH');
     },
     {
       // Fixture by default (hermetic, zero credentials); SPAM_SCORER=llm selects
-      // the real Haiku 4.5 scorer (reads ANTHROPIC_API_KEY).
+      // the Haiku 4.5 scorer (reads ANTHROPIC_API_KEY); SPAM_SCORER=openai selects
+      // the gpt-4.1-mini scorer (reads OPENAI_API_KEY).
       provide: SpamScorer,
-      useFactory: () =>
-        (process.env.SPAM_SCORER ?? 'fixture') === 'llm'
-          ? new LlmSpamScorer()
-          : new FixtureSpamScorer(),
+      useFactory: () => {
+        switch (process.env.SPAM_SCORER ?? 'fixture') {
+          case 'llm':
+            return new LlmSpamScorer();
+          case 'openai':
+            return new OpenAiSpamScorer();
+          default:
+            return new FixtureSpamScorer();
+        }
+      },
     },
     {
       provide: ApplyRunner,

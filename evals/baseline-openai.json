@@ -1,0 +1,6 @@
+{
+  "precision": 0.90,
+  "recall": 0.90,
+  "f1": 0.90,
+  "tolerance": 0.05
+}

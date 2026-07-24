@@ -1,3 +1,5 @@
+export type Provider = 'anthropic' | 'openai';
+
 export interface EvalEmail {
   subject: string;
   fromAddr: string;
